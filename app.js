@@ -2,7 +2,7 @@
    This file is code only. It holds no plan, no dates, no names and no log: those are fetched once from a
    private repository with a key the owner pastes in, and are then kept on the device for offline use. */
 'use strict';
-const VERSION = '0.4.1';
+const VERSION = '0.4.2';
 let TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';      // replaced by the plan's own time zone once a plan is loaded
 const DEF = { start: 'the start', end: 'the finish', endName: 'The finish', tzName: 'local time', quiet: 'remote country', who: 'a hiker on the trail', floorNote: '', coldName: '', coldMile: null, coldAfter: '', coldWarn: '', dirNote: 'from the start', mapCredit: 'Topographic base: USGS The National Map.' };
 const L = k => (S.plan && S.plan.meta && S.plan.meta.labels && S.plan.meta.labels[k] != null) ? S.plan.meta.labels[k] : DEF[k];
@@ -644,7 +644,14 @@ function tabs(cur) { const t = [['today', isHome() ? 'Home' : 'Today'], ['plan',
 function render() {
   const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent), r = parts[0] || 'today'; let html, tab = r;
   try {
-    if (r === 'setup' && REPO_RE.test(parts[1] + '/' + parts[2])) { S.settings.repo = parts[1] + '/' + parts[2]; S.settings.mode = parts[3] === 'home' ? 'home' : 'hiker'; saveSettings(); location.hash = '#/settings'; return; }
+    if (r === 'setup' && REPO_RE.test(parts[1] + '/' + parts[2])) {
+      // a setup link never changes where the plan comes from without asking (security pass 2026-12-15)
+      const repo = parts[1] + '/' + parts[2], mode = parts[3] === 'home' ? 'home' : 'hiker';
+      const stranger = parts[1].toLowerCase() !== 'nikkirouda' ? '\n\nWARNING: this repository does not belong to nikkirouda. Only say OK if you were expecting exactly this.' : '';
+      if (repo === S.settings.repo && mode === S.settings.mode) { location.hash = '#/settings'; return; }
+      if (confirm(`This link wants Trail Book to take its plan, emergency numbers and guide from:\n\n${repo}\n(as the ${mode === 'home' ? 'home contact' : 'walker'})${S.settings.repo ? `\n\ninstead of ${S.settings.repo}` : ''}.${stranger}\n\nChange it?`)) { S.settings.repo = repo; S.settings.mode = mode; saveSettings(); }
+      location.hash = '#/settings'; return;
+    }
     if (r === 'day') { html = V.day(parts[1]); tab = 'plan'; }
     else if (r === 'plan') html = V.plan(parts[1]);
     else if (r === 'doc') { html = V.doc(parts[1]); tab = 'plan'; }
